@@ -1,8 +1,14 @@
 // AI Support Copilot - Prisma Schema
-// Multi-tenant SaaS database architecture
+// Multi-tenant database architecture for internship portfolio project
 // 
 // IMPORTANT: This schema is for design/documentation purposes.
 // Do NOT run prisma migrate until explicitly instructed.
+//
+// MVP SCOPE: Simplified for internship demonstration
+// - Focus on core RAG functionality
+// - Simple authentication (JWT + bcrypt)
+// - Basic multi-tenancy with tenantId on all resources
+// - No billing, no complex RBAC, no audit logs, no usage tracking
 
 generator client {
   provider = "prisma-client-js"
@@ -17,22 +23,12 @@ datasource db {
 // ENUMS
 // ============================================================================
 
-/// Role types for user membership in tenants
-enum Role {
-  OWNER       // Full control, can manage billing, delete tenant
-  ADMIN       // Manage users, documents, settings
-  MEMBER      // Standard access, can upload documents and chat
-  VIEWER      // Read-only access
-  API_SERVICE // Service account for API key access
-}
-
 /// Document processing status
 enum DocumentStatus {
   PENDING     // Uploaded, waiting to be processed
-  PROCESSING  // Currently being processed by RAG worker
+  PROCESSING  // Currently being processed
   COMPLETED   // Successfully processed, chunks and embeddings ready
   FAILED      // Processing failed, error stored
-  ARCHIVED    // Soft-deleted, retained for audit/recovery
 }
 
 /// Chunk processing status
@@ -45,139 +41,55 @@ enum ChunkStatus {
 
 /// Message role in conversation
 enum MessageRole {
-  SYSTEM      // System instructions (not visible to end users)
+  SYSTEM      // System instructions
   USER        // User/customer message
   ASSISTANT   // AI-generated response
-}
-
-/// API key permission scope
-enum ApiKeyScope {
-  READ_ONLY       // Can only read documents and conversations
-  FULL_ACCESS     // Can read/write documents, start conversations
-  ADMIN           // Full tenant access except billing/owner actions
-}
-
-/// Audit log action types
-enum AuditAction {
-  // Authentication
-  LOGIN
-  LOGOUT
-  PASSWORD_CHANGE
-  
-  // Tenant management
-  TENANT_CREATE
-  TENANT_UPDATE
-  TENANT_DELETE
-  
-  // User management
-  USER_INVITE
-  USER_ADD
-  USER_REMOVE
-  USER_ROLE_CHANGE
-  
-  // Document operations
-  DOCUMENT_UPLOAD
-  DOCUMENT_UPDATE
-  DOCUMENT_DELETE
-  DOCUMENT_PROCESS
-  DOCUMENT_ARCHIVE
-  
-  // Conversation operations
-  CONVERSATION_CREATE
-  CONVERSATION_DELETE
-  MESSAGE_CREATE
-  MESSAGE_DELETE
-  
-  // API key operations
-  API_KEY_CREATE
-  API_KEY_REVOKE
-  API_KEY_USE
-  
-  // Settings
-  SETTINGS_UPDATE
-  
-  // Data export/import
-  DATA_EXPORT
-  DATA_IMPORT
-}
-
-/// Audit log resource types
-enum AuditResourceType {
-  TENANT
-  USER
-  MEMBERSHIP
-  DOCUMENT
-  CHUNK
-  CONVERSATION
-  MESSAGE
-  API_KEY
-  SETTINGS
 }
 
 // ============================================================================
 // CORE MULTI-TENANCY MODELS
 // ============================================================================
 
-/// Tenant/Organization
+/// Tenant/Workspace
 /// 
-/// What it represents: A customer organization using the SaaS platform
-/// Why it exists: Foundation of multi-tenancy, isolates all data by tenant
-/// Who owns it: The organization itself, managed by OWNER role users
-/// Tenant scope: This IS the tenant boundary
-/// Important fields: slug for URL-based routing, plan for feature flags
-/// Important relationships: Has many users via Membership, has many resources
-/// Where it will be used: Every query must filter by tenantId
+/// What it represents: A customer workspace (company/organization)
+/// Why it exists: Foundation of multi-tenancy - all data is isolated by tenant
+/// Who owns it: The organization using the platform
+/// Important fields: slug for URL routing
+/// Relationships: Has many users via Membership, owns all documents/conversations
 model Tenant {
   id        String   @id @default(cuid())
   name      String
-  slug      String   @unique // For URL routing: app.com/{slug}/...
+  slug      String   @unique
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  deletedAt DateTime? // Soft deletion for recovery/audit
-  
-  // Billing and plan (for future usage limits)
-  plan              String  @default("free") // free, pro, enterprise
-  subscriptionStatus String @default("active")
-  stripeCustomerId  String? // For payment processing
   
   // Relations
-  memberships       Membership[]
-  documents         Document[]
-  conversations     Conversation[]
-  apiKeys           ApiKey[]
-  settings          TenantSettings[]
-  usageRecords      UsageRecord[]
-  auditLogs         AuditLog[]
+  memberships    Membership[]
+  documents      Document[]
+  conversations  Conversation[]
   
-  // Indexes for common queries
   @@index([slug])
-  @@index([plan])
-  @@index([deletedAt])
 }
 
 /// User (global identity)
 /// 
-/// What it represents: A human user who can access one or more tenants
+/// What it represents: A human user who can belong to one or more tenants
 /// Why it exists: Separates user identity from tenant membership
-/// Who owns it: The individual user (global, not tenant-scoped)
-/// Tenant scope: NONE - users exist independently of tenants
-/// Important fields: email is unique global identifier
-/// Important relationships: Many-to-many with tenants via Membership
-/// Where it will be used: Authentication, authorization, audit logs
+/// Who owns it: The individual user (not tenant-scoped)
+/// Important fields: email (unique), passwordHash
+/// Relationships: Many-to-many with tenants via Membership
 model User {
-  id        String   @id @default(cuid())
-  email     String   @unique
-  passwordHash String // bcrypt hash, never store plaintext
-  firstName String?
-  lastName  String?
-  avatarUrl String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  deletedAt DateTime? // Soft deletion for compliance
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String    // bcrypt hash, never plaintext
+  firstName    String?
+  lastName     String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
   
-  // Email verification
+  // Email verification (simple MVP)
   emailVerifiedAt DateTime?
-  emailVerificationToken String?
   
   // Password reset
   passwordResetToken String?
@@ -185,54 +97,40 @@ model User {
   
   // Last activity
   lastLoginAt DateTime?
-  lastActiveTenantId String? // Most recently accessed tenant
   
   // Relations
-  memberships    Membership[]
-  conversations  Conversation[] // Customer conversations (optional user link)
-  auditLogs      AuditLog[]
+  memberships Membership[]
   
-  // Indexes
   @@index([email])
-  @@index([deletedAt])
 }
 
 /// Membership (User ↔ Tenant relationship)
 /// 
-/// What it represents: A user's membership and role in a specific tenant
-/// Why it exists: Enables users to belong to multiple tenants with different roles
+/// What it represents: A user's membership in a specific tenant
+/// Why it exists: Enables users to belong to multiple tenants
 /// Who owns it: Jointly owned by User and Tenant
-/// Tenant scope: Yes - each membership is scoped to one tenant
-/// Important fields: role determines permissions within tenant
-/// Important relationships: Belongs to one User and one Tenant
-/// Where it will be used: Authorization checks, tenant resolution
+/// Important fields: role determines permissions
+/// Relationships: Belongs to one User and one Tenant
 model Membership {
   id        String   @id @default(cuid())
   userId    String
   tenantId  String
-  role      Role     @default(MEMBER)
+  role      String   @default("member") // owner, admin, member
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   
-  // Invitation tracking
+  // Invitation tracking (simple MVP)
   invitedByUserId String?
-  invitedAt       DateTime @default(now())
   acceptedAt      DateTime?
-  invitationToken String? @unique // For accepting invites
   
   // Relations
   user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
   tenant  Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  inviter User?  @relation("InvitedMemberships", fields: [invitedByUserId], references: [id])
   
-  // Unique constraint: one membership per user-tenant pair
+  // One membership per user-tenant pair
   @@unique([userId, tenantId])
-  
-  // Indexes for efficient lookups
   @@index([userId])
   @@index([tenantId])
-  @@index([role])
-  @@index([invitationToken])
 }
 
 // ============================================================================
@@ -241,46 +139,36 @@ model Membership {
 
 /// Document
 /// 
-/// What it represents: An uploaded file (PDF, DOCX, TXT, etc.) to be processed
-/// Why it exists: Source material for RAG knowledge base
+/// What it represents: An uploaded file (PDF, TXT, etc.) for RAG knowledge base
+/// Why it exists: Source material that gets chunked and embedded
 /// Who owns it: The tenant that uploaded it
-/// Tenant scope: YES - every document belongs to exactly one tenant
-/// Important fields: status tracks processing pipeline, metadata for UI
-/// Important relationships: Has many Chunks, belongs to Tenant
-/// Where it will be used: Document upload UI, RAG worker processing
+/// Important fields: status tracks processing, storageKey for file location
+/// Relationships: Belongs to Tenant, has many Chunks
 model Document {
-  id        String   @id @default(cuid())
-  tenantId  String
-  name      String   // Original filename
-  mimeType  String   // application/pdf, etc.
-  sizeBytes Int      // File size for quota tracking
-  storageKey String  // S3/object storage key
-  status    DocumentStatus @default(PENDING)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id         String         @id @default(cuid())
+  tenantId   String
+  name       String         // Original filename
+  mimeType   String         // application/pdf, text/plain, etc.
+  sizeBytes  Int            // File size
+  storageKey String         // Storage location key
+  status     DocumentStatus @default(PENDING)
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
   processedAt DateTime?
-  deletedAt DateTime? // Soft deletion
   
   // Processing metadata
-  chunkCount     Int    @default(0)
-  errorMessage   String?
-  retryCount     Int    @default(0)
-  processingJobId String? // BullMQ job ID for tracking
-  
-  // Metadata for search/filtering
-  tags String[] // User-defined tags
-  sourceUrl String? // If imported from URL
+  chunkCount   Int    @default(0)
+  errorMessage String?
   
   // Relations
-  tenant  Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  chunks  Chunk[]
+  tenant Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  chunks Chunk[]
   
-  // Indexes for efficient queries
+  // Indexes
   @@index([tenantId])
   @@index([status])
-  @@index([tenantId, status]) // Common query: find pending docs for tenant
+  @@index([tenantId, status])
   @@index([createdAt])
-  @@index([tags]) // GIN index for array containment (PostgreSQL-specific)
 }
 
 /// Chunk
@@ -288,45 +176,37 @@ model Document {
 /// What it represents: A text segment extracted from a document
 /// Why it exists: Documents are split into chunks for embedding and retrieval
 /// Who owns it: The tenant (via document ownership)
-/// Tenant scope: YES - chunks are isolated by tenant for vector search
-/// Important fields: content for embedding, position for ordering
-/// Important relationships: Belongs to Document and Tenant, has embedding
-/// Where it will be used: RAG retrieval, pgvector similarity search
+/// Important fields: content (text), embedding (vector), position
+/// Relationships: Belongs to Document and Tenant, cited by MessageChunk
+/// 
+/// CRITICAL: tenantId is denormalized here for efficient vector search filtering
 model Chunk {
-  id        String   @id @default(cuid())
-  tenantId  String   // CRITICAL: Required for tenant-isolated vector search
+  id         String      @id @default(cuid())
+  tenantId   String      // CRITICAL: Required for tenant-isolated vector search
   documentId String
-  content   String   // The actual text content
-  position  Int      // Order within document (0, 1, 2, ...)
-  status    ChunkStatus @default(PENDING)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  content    String      // The actual text content
+  position   Int         // Order within document
+  status     ChunkStatus @default(PENDING)
+  createdAt  DateTime    @default(now())
   
   // Chunking metadata
-  startOffset Int // Character offset in original document
+  startOffset Int
   endOffset   Int
-  metadata    Json? // Additional context (section headers, etc.)
   
-  // Embedding (pgvector)
-  // The embedding field uses pgvector extension
-  // Vector dimensions should match your embedding model (e.g., 1536 for OpenAI)
-  embedding Unsupported("vector(1536)")? 
+  // Embedding (pgvector) - 1536 dimensions for OpenAI embeddings
+  // Will use HNSW index for fast approximate nearest neighbor search
+  embedding Unsupported("vector(1536)")?
   
   // Relations
-  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
-  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  
-  // Citations (which messages referenced this chunk)
+  document  Document       @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  tenant    Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   citations MessageChunk[]
   
   // Indexes - CRITICAL for performance
-  @@index([tenantId]) // Filter by tenant before vector search
+  @@index([tenantId])              // Filter by tenant before vector search
   @@index([documentId])
   @@index([tenantId, documentId])
   @@index([status])
-  
-  // Vector similarity index (PostgreSQL-specific, created via migration)
-  // @@index([embedding], type: Gin) // For approximate nearest neighbor search
 }
 
 // ============================================================================
@@ -335,27 +215,18 @@ model Chunk {
 
 /// Conversation
 /// 
-/// What it represents: A chat session between user/customer and AI
+/// What it represents: A chat session between user and AI
 /// Why it exists: Groups related messages together
-/// Who owns it: The tenant (all conversations are tenant-scoped)
-/// Tenant scope: YES - conversations cannot cross tenant boundaries
-/// Important fields: title for UI, optional userId for customer identification
-/// Important relationships: Belongs to Tenant, optionally to User, has Messages
-/// Where it will be used: Chat interface, conversation history
+/// Who owns it: The tenant
+/// Important fields: title for UI display
+/// Relationships: Belongs to Tenant, optionally to User, has many Messages
 model Conversation {
   id        String   @id @default(cuid())
   tenantId  String
-  userId    String?  // Optional: link to registered user (null for anonymous customers)
-  title     String?  // Auto-generated or user-provided
-  status    String   @default("active") // active, archived
+  userId    String?  // Optional: link to registered user (null for anonymous)
+  title     String?  // Auto-generated from first message
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  deletedAt DateTime?
-  
-  // Metadata
-  source      String? // web_widget, api, internal, etc.
-  externalId  String? // External system reference (CRM ticket ID, etc.)
-  metadata    Json?   // Custom metadata
   
   // Relations
   tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
@@ -367,8 +238,6 @@ model Conversation {
   @@index([userId])
   @@index([tenantId, userId])
   @@index([createdAt])
-  @@index([status])
-  @@index([externalId])
 }
 
 /// Message
@@ -376,31 +245,22 @@ model Conversation {
 /// What it represents: A single message in a conversation
 /// Why it exists: Stores conversation history and AI responses
 /// Who owns it: The tenant (via conversation)
-/// Tenant scope: YES - inherited from parent conversation
-/// Important fields: role distinguishes user/AI/system, content is the message
-/// Important relationships: Belongs to Conversation, cites Chunks
-/// Where it will be used: Chat display, AI response generation, citations
+/// Important fields: role (user/assistant/system), content
+/// Relationships: Belongs to Conversation, cites Chunks via MessageChunk
 model Message {
   id             String      @id @default(cuid())
   conversationId String
   role           MessageRole
   content        String      @db.Text
   createdAt      DateTime    @default(now())
-  updatedAt      DateTime    @updatedAt
-  deletedAt      DateTime?
   
-  // AI-specific metadata
-  tokenCount     Int?        // Tokens used for this message
-  modelUsed      String?     // Which LLM model generated this
-  latencyMs      Int?        // Response time in milliseconds
-  
-  // Error handling
-  errorMessage   String?
-  retryCount     Int         @default(0)
+  // AI metadata (for demonstration/analytics)
+  tokenCount Int?
+  modelUsed  String?
   
   // Relations
   conversation Conversation     @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  chunks       MessageChunk[]  // Chunks cited as sources
+  chunks       MessageChunk[]   // Chunks cited as sources
   
   // Indexes
   @@index([conversationId])
@@ -408,216 +268,92 @@ model Message {
   @@index([createdAt])
 }
 
-/// MessageChunk (Citation/Source tracking)
+/// MessageChunk (Citation tracking)
 /// 
-/// What it represents: A many-to-many relationship linking messages to source chunks
-/// Why it exists: Enables citation tracking - which chunks informed an AI response
-/// Who owns it: Derived from parent message/conversation/tenant
-/// Tenant scope: YES - both message and chunk are tenant-scoped
-/// Important fields: relevanceScore for ranking citations
-/// Important relationships: Links Message to Chunk
-/// Where it will be used: Displaying citations, analytics on chunk usage
+/// What it represents: Links a message to the chunks used as sources
+/// Why it exists: Enables citation display - show which documents informed the answer
+/// Who owns it: Derived from parent message (tenant-scoped)
+/// Important fields: score (relevance from vector search)
+/// Relationships: Links Message to Chunk
+/// 
+/// SECURITY: Application must verify that message and chunk belong to same tenant
 model MessageChunk {
   id        String   @id @default(cuid())
   messageId String
   chunkId   String
-  score     Float    // Relevance score from vector search (0.0 to 1.0)
+  score     Float    // Relevance score (0.0 to 1.0)
   createdAt DateTime @default(now())
   
   // Relations
   message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
   chunk   Chunk   @relation(fields: [chunkId], references: [id], onDelete: Cascade)
   
-  // Ensure same message doesn't cite same chunk twice
+  // Prevent duplicate citations
   @@unique([messageId, chunkId])
-  
-  // Indexes
   @@index([messageId])
   @@index([chunkId])
 }
 
 // ============================================================================
-// API KEY MODEL
+// OPTIONAL: API KEY MODEL (for future extension)
 // ============================================================================
 
 /// ApiKey
 /// 
-/// What it represents: A programmatic access credential for API consumers
-/// Why it exists: Allows automated systems to access tenant resources
+/// What it represents: Programmatic access credential (optional for MVP)
+/// Why it exists: Allows API access without username/password
 /// Who owns it: The tenant
-/// Tenant scope: YES - keys are scoped to a single tenant
-/// Important fields: Only hash is stored, never the raw key
-/// Important relationships: Belongs to Tenant
-/// Where it will be used: API authentication middleware
+/// Important fields: Only keyHash stored, never raw key
+/// Relationships: Belongs to Tenant
 model ApiKey {
-  id          String        @id @default(cuid())
-  tenantId    String
-  name        String        // Human-readable label (e.g., "Production App")
-  keyPrefix   String        // First 8 chars for identification (e.g., "sk_live_abc123")
-  keyHash     String        // bcrypt hash of the full key - NEVER store raw key
-  scope       ApiKeyScope   @default(READ_ONLY)
-  isActive    Boolean       @default(true)
-  createdAt   DateTime      @default(now())
-  lastUsedAt  DateTime?
-  expiresAt   DateTime?     // Optional expiration
-  revokedAt   DateTime?
-  revokedBy   String?       // User ID who revoked
-  
-  // Rate limiting
-  rateLimitPerMinute Int?
+  id         String   @id @default(cuid())
+  tenantId   String
+  name       String   // Human-readable label
+  keyPrefix  String   // First 8 chars for identification
+  keyHash    String   // Hash of full key - NEVER store raw key
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  expiresAt  DateTime?
   
   // Relations
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   
   // Indexes
   @@index([tenantId])
-  @@index([keyPrefix]) // For quick lookup during auth
-  @@index([isActive])
-  @@index([expiresAt]) // For cleanup jobs
+  @@index([keyPrefix])
 }
 
 // ============================================================================
-// USAGE TRACKING MODELS
+// SCHEMA NOTES FOR MVP
 // ============================================================================
 
-/// TenantSettings
-/// 
-/// What it represents: Configurable settings for a tenant
-/// Why it exists: Allows customization without code changes
-/// Who owns it: The tenant
-/// Tenant scope: YES - one settings record per tenant
-/// Important fields: JSON blob for flexible configuration
-/// Important relationships: Belongs to Tenant
-/// Where it will be used: Feature flags, custom configurations
-model TenantSettings {
-  id        String   @id @default(cuid())
-  tenantId  String   @unique
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  
-  // Flexible settings stored as JSON
-  // Examples:
-  // - aiProvider: "openai" | "anthropic" | "azure"
-  // - embeddingModel: "text-embedding-3-small"
-  // - chunkSize: 512
-  // - maxChunksPerQuery: 5
-  // - branding: { logoUrl, primaryColor }
-  // - features: { enableAnalytics: true }
-  settings Json @default("{}")
-  
-  // Relations
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  
-  // Index
-  @@index([tenantId])
-}
+// WHAT'S INCLUDED:
+// - Core multi-tenancy: Tenant, User, Membership
+// - RAG pipeline: Document, Chunk (with pgvector embedding)
+// - Chat system: Conversation, Message, MessageChunk
+// - Optional: ApiKey for programmatic access
 
-/// UsageRecord
-/// 
-/// What it represents: A granular usage event for billing/analytics
-/// Why it exists: Track consumption for billing, quotas, and analytics
-/// Who owns it: The tenant
-/// Tenant scope: YES - all usage is attributed to a tenant
-/// Important fields: metricType identifies what was consumed, quantity is the amount
-/// Important relationships: Belongs to Tenant
-/// Where it will be used: Billing calculations, quota enforcement, dashboards
-model UsageRecord {
-  id        String   @id @default(cuid())
-  tenantId  String
-  createdAt DateTime @default(now())
-  
-  // What was used
-  metricType String  // ai_requests, tokens_input, tokens_output, documents, storage_bytes, messages, embeddings_generated
-  
-  // How much
-  quantity   Int     // Always positive integer
-  
-  // Context (optional but useful for analytics)
-  resourceId String? // Document ID, Conversation ID, etc.
-  metadata   Json?   // Additional context (model name, endpoint, etc.)
-  
-  // Relations
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  
-  // Indexes - optimized for time-series queries
-  @@index([tenantId])
-  @@index([metricType])
-  @@index([tenantId, metricType])
-  @@index([createdAt])
-  @@index([tenantId, createdAt]) // Efficient date-range queries per tenant
-}
+// WHAT'S EXCLUDED (intentionally for MVP):
+// - No UsageRecord (billing not needed for portfolio demo)
+// - No TenantSettings (use environment variables instead)
+// - No AuditLog (over-engineering for MVP)
+// - No complex RBAC enums (simple string roles)
+// - No soft-delete on all models (keep it simple)
+// - No BullMQ job tracking (synchronous processing for MVP)
 
-// ============================================================================
-// AUDIT LOG MODEL
-// ============================================================================
-
-/// AuditLog
-/// 
-/// What it represents: An immutable record of significant system events
-/// Why it exists: Compliance, debugging, security monitoring
-/// Who owns it: System-wide, but scoped to tenant for access control
-/// Tenant scope: YES - most events are tenant-specific
-/// Important fields: action, resourceType, resourceId capture what happened
-/// Important relationships: References User and Tenant
-/// Where it will be used: Admin dashboards, compliance reports, incident response
-model AuditLog {
-  id           String            @id @default(cuid())
-  tenantId     String
-  userId       String?           // Null for system actions
-  action       AuditAction
-  resourceType AuditResourceType
-  resourceId   String?           // ID of affected resource
-  ipAddress    String?           // For security analysis
-  userAgent    String?           // Client identification
-  metadata     Json?             // Additional context (before/after values, etc.)
-  createdAt    DateTime          @default(now())
-  
-  // Relations
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict) // Never cascade delete audit logs
-  user   User?  @relation(fields: [userId], references: [id], onDelete: SetNull)
-  
-  // Indexes - optimized for querying by various dimensions
-  @@index([tenantId])
-  @@index([userId])
-  @@index([action])
-  @@index([resourceType])
-  @@index([resourceId])
-  @@index([createdAt])
-  @@index([tenantId, createdAt]) // Efficient tenant timeline queries
-  @@index([tenantId, action])
-  @@index([tenantId, userId])
-}
-
-// ============================================================================
-// SCHEMA NOTES
-// ============================================================================
-
-// SECURITY CONSIDERATIONS:
-// 1. All tenant-scoped models have tenantId field for isolation
-// 2. ApiKey stores only keyHash, never raw keys
-// 3. User.passwordHash is never exposed in API responses
-// 4. Soft deletion (deletedAt) preserves data for compliance
-// 5. AuditLog uses Restrict on delete to prevent tampering
-//
 // MULTI-TENANCY ENFORCEMENT:
 // 1. Every resource queryable by users includes tenantId
 // 2. Foreign keys enforce referential integrity
 // 3. Composite indexes include tenantId for efficient filtering
 // 4. Chunk.embedding includes tenantId for isolated vector search
-//
+
 // PGVECTOR INTEGRATION:
 // 1. Chunk.embedding uses Unsupported("vector(1536)") for Prisma compatibility
-// 2. Migration will add pgvector extension and GIN index
-// 3. Similarity searches MUST include WHERE tenantId = ? filter
-//
-// CASCADING BEHAVIOR:
-// 1. Deleting a tenant cascades to all its resources (except AuditLog)
-// 2. Deleting a user cascades to memberships, sets null on conversations
-// 3. Deleting a document cascades to its chunks
-// 4. AuditLog uses Restrict to prevent accidental deletion
-//
-// DEFERRED IMPLEMENTATIONS:
-// 1. Actual pgvector migration (will be done separately)
-// 2. Row Level Security policies (will be added in SQL migration)
-// 3. Partitioning strategies for high-volume tables
-// 4. Materialized views for analytics
+// 2. Migration will add pgvector extension and HNSW index
+// 3. ALL similarity searches MUST include WHERE tenantId = ? filter
+
+// SECURITY CONSIDERATIONS:
+// 1. ApiKey stores only keyHash, never raw keys
+// 2. User.passwordHash is never exposed in API responses
+// 3. Application must verify tenant ownership on all operations
+// 4. MessageChunk citations must be verified against tenant boundary
