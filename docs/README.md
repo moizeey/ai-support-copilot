@@ -1,6 +1,6 @@
 # AI Support Copilot - Documentation Index
 
-Welcome to the AI Support Copilot documentation. This documentation is organized by category and provides comprehensive information about the architecture, development practices, and technical decisions of this multi-tenant SaaS platform.
+Welcome to the AI Support Copilot documentation. This documentation is organized by category and provides comprehensive information about the architecture, development practices, and technical decisions of this multi-tenant AI support platform.
 
 ## Documentation Structure
 
@@ -10,6 +10,7 @@ System-level documentation explaining how components fit together:
 
 - **[Overview](./architecture/overview.md)** - Complete system architecture, component relationships, and data flows
 - **[Database Architecture](./architecture/database.md)** - Database schema, multi-tenancy strategy, indexing, and security
+- **[MVP Scope](./architecture/mvp-scope.md)** - What's included/excluded in the MVP, entry points, success criteria
 
 ### Development Documentation (`docs/development/`)
 
@@ -25,6 +26,7 @@ Record of significant architectural decisions with rationale:
 
 - **[ADR 0001: Monorepo Structure](./decisions/0001-monorepo-structure.md)** - Why we use Turborepo, pnpm, apps/, and packages/
 - **[ADR 0002: Database and Multi-Tenancy](./decisions/0002-database-and-multitenancy.md)** - Database architecture, tenant isolation strategy, security decisions
+- **[ADR 0003: MVP Scope](./decisions/0003-mvp-scope.md)** - Why we simplified to internship-focused portfolio scope
 
 ## Quick Reference
 
@@ -34,15 +36,15 @@ Record of significant architectural decisions with rationale:
 ai-support-copilot/
 ├── apps/                    # Independently runnable applications
 │   ├── api/                 # Express REST API server
-│   ├── web/                 # React frontend application
-│   └── rag-worker/          # Async document ingestion worker
+│   └── web/                 # React frontend application
 ├── packages/                # Shared libraries
 │   ├── shared/              # Types, constants, utilities
 │   └── ai/                  # AI provider abstractions
 ├── docs/                    # This documentation
-├── tests/                   # E2E and integration tests
-└── docker/                  # Container configurations
+└── tests/                   # E2E and integration tests
 ```
+
+**Note:** The `rag-worker` app has been removed for MVP. Document processing is synchronous.
 
 ### Key Commands
 
@@ -53,7 +55,6 @@ ai-support-copilot/
 | `pnpm dev` | Run all apps in development mode |
 | `pnpm lint` | Lint all packages and apps |
 | `pnpm test` | Run unit tests |
-| `pnpm test:e2e` | Run end-to-end tests |
 | `pnpm typecheck` | Type-check all TypeScript code |
 
 ### Package Naming Convention
@@ -97,7 +98,8 @@ When adding new features or components:
 
 ## Getting Started
 
-1. Read the [Architecture Overview](./architecture/overview.md) to understand the system
-2. Review [ADR 0001](./decisions/0001-monorepo-structure.md) for monorepo rationale
-3. Set up your development environment (see root README.md)
-4. Start with `pnpm dev` to run all services locally
+1. Read the [MVP Scope](./architecture/mvp-scope.md) to understand what we're building
+2. Read the [Architecture Overview](./architecture/overview.md) to understand the system
+3. Review [ADR 0003](./decisions/0003-mvp-scope.md) for why we chose simplicity
+4. Set up your development environment (see root README.md)
+5. Start with `pnpm dev` to run all services locally
