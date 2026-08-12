@@ -1,19 +1,18 @@
 ```
 # Dependencies
 node_modules/
-**/node_modules/
+.pnpm-store/
+.npm/
 
 # Build outputs
 dist/
 build/
-**/dist/
-**/build/
+.next/
+.nuxt/
+public/build/
 
-# TypeScript/JavaScript
-*.js.map
-*.tsbuildinfo
-.nyc_output/
-coverage/
+# Prisma
+prisma/migrations/
 
 # Environment
 .env
@@ -21,20 +20,66 @@ coverage/
 .env.*
 !.env.example
 
-# Editors
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Temporary files
+*.tmp
+*.temp
+.DS_Store
+Thumbs.db
+
+# IDE
 .vscode/
 .idea/
 *.swp
 *.swo
 
-# OS
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+env/
+venv/
+.venv/
+pip-log.txt
+pip-delete-this-directory.txt
+.tox/
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+*.db
+*.db-journal
+
+# Node
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+node_modules/
+lib-cov
+coverage
+*.lcov
+.Jenkinsfile
+
+# Database
+*.sqlite
+*.sqlite3
+*.db
+
+# OS generated files
 .DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
 Thumbs.db
-
-# Logs
-*.log
-
-# Temporary files
-*.tmp
-*.temp
 ```
