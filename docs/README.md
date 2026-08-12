@@ -9,6 +9,7 @@ Welcome to the AI Support Copilot documentation. This documentation is organized
 System-level documentation explaining how components fit together:
 
 - **[Overview](./architecture/overview.md)** - Complete system architecture, component relationships, and data flows
+- **[Database Architecture](./architecture/database.md)** - Database schema, multi-tenancy strategy, indexing, and security
 
 ### Development Documentation (`docs/development/`)
 
@@ -23,6 +24,7 @@ Guides for developers working on the codebase:
 Record of significant architectural decisions with rationale:
 
 - **[ADR 0001: Monorepo Structure](./decisions/0001-monorepo-structure.md)** - Why we use Turborepo, pnpm, apps/, and packages/
+- **[ADR 0002: Database and Multi-Tenancy](./decisions/0002-database-and-multitenancy.md)** - Database architecture, tenant isolation strategy, security decisions
 
 ## Quick Reference
 
