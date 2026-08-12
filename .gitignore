@@ -1,34 +1,27 @@
 ```
 # Dependencies
 node_modules/
-.pnpm-store/
-.npm/
+**/node_modules/
 
 # Build outputs
 dist/
 build/
-coverage/
-.nyc_output/
-.eslintcache
+**/dist/
+**/build/
 
-# TypeScript
-*.tsbuildinfo
+# TypeScript/JavaScript
 *.js.map
-*.d.ts
+*.tsbuildinfo
+.nyc_output/
+coverage/
 
-# Logs
-*.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-
-# Environment variables
+# Environment
 .env
 .env.local
 .env.*
 !.env.example
 
-# IDE
+# Editors
 .vscode/
 .idea/
 *.swp
@@ -38,14 +31,8 @@ yarn-error.log*
 .DS_Store
 Thumbs.db
 
-# Testing
-coverage/
-.nyc_output/
-.jest/
-
-# Package manager
-.pnpm/
-.yarn/
+# Logs
+*.log
 
 # Temporary files
 *.tmp

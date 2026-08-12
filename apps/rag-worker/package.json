@@ -1,0 +1,27 @@
+{
+  "name": "@ai-support-copilot/rag-worker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsx watch src/index.ts",
+    "start": "node dist/index.js",
+    "lint": "eslint src/",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@ai-support-copilot/shared": "workspace:*",
+    "@ai-support-copilot/ai": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.5",
+    "eslint": "^9.17.0",
+    "tsx": "^4.19.2",
+    "typescript": "~5.7.2",
+    "vitest": "^4.1.10"
+  }
+}

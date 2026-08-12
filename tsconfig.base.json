@@ -26,8 +26,6 @@
     "baseUrl": ".",
     "paths": {
       "@ai-support-copilot/shared": ["packages/shared/src/index.ts"],
-      "@ai-support-copilot/database": ["packages/database/src/index.ts"],
-      "@ai-support-copilot/auth": ["packages/auth/src/index.ts"],
       "@ai-support-copilot/ai": ["packages/ai/src/index.ts"]
     }
   },
